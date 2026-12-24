@@ -20,7 +20,7 @@ CSV file ──> import job ──> PostgreSQL ──> brief engine ──> Expr
 | Web app | `apps/web/` | Watchlist page and brief page |
 | Shared contracts | `packages/contracts/` | Zod schemas for API requests and responses, used by both apps |
 
-The browser talks only to Next.js. Next.js calls the API from the server (Server Components to read, Server Actions to change the watchlist), so the API needs no CORS and its address stays out of the browser.
+The browser talks only to Next.js. Next.js calls the API from the server (Server Components to read, Server Actions to change the watchlist), so the API needs no CORS setup, pages arrive with their data, and the API address is configured in one place. This is for simplicity, not security: the API is public and has no login, and CORS would not stop a caller that isn't a browser.
 
 ## 2. Stack and why
 
@@ -28,7 +28,7 @@ The browser talks only to Next.js. Next.js calls the API from the server (Server
 |---|---|---|
 | TypeScript everywhere, strict mode, Node.js runtime | One language across import, API and web. The assignment prefers Python for the import but accepts Node.js | The Python preference |
 | Express | Accepted by the assignment, small, easy to explain and to change live | NestJS is preferred there; its modules and decorators add structure this size of app doesn't need |
-| PostgreSQL with Prisma 7 (not the newer 8) and `@prisma/adapter-pg` | Migrations, typed queries, same adapter for local Docker and hosted Postgres. I already run 7 in production, so I can explain it and change it live | Some raw SQL for the window query and check constraints |
+| PostgreSQL with Prisma 7 (not the newer 8) and `@prisma/adapter-pg` | Migrations, typed queries, same adapter for local Docker and hosted Postgres. I already run 7 in production, so I can explain it and change it live | Some raw SQL for the brief query, the bulk upsert and the check constraints |
 | Next.js App Router | Server rendering, runs on Vercel | |
 | npm workspaces | A reviewer needs only Node and Docker | |
 | Vitest | Fast, works with TypeScript directly | |
@@ -60,11 +60,16 @@ Order matters: **validate every row first, then remove duplicates, then write.**
    - volume is missing, not a whole number, or negative
    - high or low doesn't contain the other prices
 3. Never repair or guess a value. A skipped row is visible in the log; a guessed one is not.
-4. Among valid rows with the same symbol and date: identical rows count as one duplicate. If they differ, keep the first and log a conflict.
-5. Upsert instruments and prices in one transaction. A failed import leaves the database as it was.
+4. Among valid rows with the same symbol and date: identical rows count as one duplicate. If they differ, keep the first and log a conflict. Keeping the first is a choice, not a correction: rejecting both would lose the day and show "No price data for this date" although the file has usable prices. The conflict is logged so it can be checked.
+5. Upsert instruments and prices in one transaction. A failed import leaves the database as it was. A later import overwrites stored rows for the same symbol and date, because a new file is treated as a correction. Inside the transaction, for instruments and prices alike:
+   - **Read** the stored rows for the file's symbols and date range in one query.
+   - **Compare** in memory by key, with prices in paise. Each row is new, changed or unchanged, which gives the counts for the summary.
+   - **Write** only the new and changed rows, with one bulk `INSERT ... ON CONFLICT DO UPDATE` in parameterized raw SQL, because Prisma has no bulk upsert.
+
+   The reason is round trips. One `upsert()` per row is 441 trips or more; at about 100 ms each to a remote database that is about 44 seconds, and Prisma's interactive transactions time out after 5 seconds by default. `upsert()` also doesn't say whether it inserted, updated or changed nothing.
 6. Print a summary: rows read, inserted, updated, unchanged, duplicates, and each rejected row with its reason. Exit with a non-zero code only when the import itself fails, not because rows were rejected.
 
-Running it twice changes nothing: the second run reports 0 inserted and 0 updated.
+Running it twice changes nothing: the second run reports 0 inserted, 0 updated and 441 unchanged price rows.
 
 ## 5. Brief rules
 
@@ -73,6 +78,7 @@ All windows are counted in **that stock's own trading days**, not calendar days.
 | Fact | Calculation |
 |---|---|
 | Close | Close on the brief date |
+| Previous close | Close on that stock's previous trading day, shown with its date: "Previous close: ₹X on 3 Dec" |
 | Day change % | (close − previous trading day's close) ÷ previous close × 100 |
 | Volume ratio | Volume on the brief date ÷ average volume of the previous 20 days |
 | 20-day high, low | Highest and lowest **close** in the previous 20 days |
@@ -85,17 +91,17 @@ All windows are counted in **that stock's own trading days**, not calendar days.
 | New 20-day high | Info | close is above the 20-day high |
 | New 20-day low | Info | close is below the 20-day low |
 
-**Exact comparisons.** Flags are decided on exact integers, not on rounded or floating-point numbers. Prices are handled in paise. With `move = |close − prev|`: Large is `move × 100 >= 5 × prev`; Notable is `move × 100 >= 2 × prev` when it isn't Large; Volume spike is `volume × 20 >= 2 × (sum of the 20 volumes)`. Rounding happens only when a number is displayed. So 4.996% displays as 5.00% and is still Notable.
+**Exact comparisons.** Flags are decided on exact integers, not on rounded or floating-point numbers. Prices are handled in paise. With `move = |close − prev|`: Large is `move × 100 >= 5 × prev`; Notable is `move × 100 >= 2 × prev` when it isn't Large; Volume spike is `volume × 20 >= 2 × (sum of the 20 volumes)`. Rounding happens only when a number is displayed. When rounding would make a number look like it reached a flag limit that it didn't reach, it is rounded towards zero instead. So 4.996% displays as 4.99% and is Notable, and a volume ratio of 1.96 displays as 1.9 with no Volume spike.
 
-**Order of cards.** Highest flag level first (Critical, Caution, Info, none), then the size of the day change, largest first, ignoring its sign. Ties go by symbol, A to Z.
+**Order of cards.** Highest flag level first (Critical, Caution, Info, none), then the size of the day change, largest first, ignoring its sign. Ties go by symbol, A to Z. The size comparison is exact too, in paise and without dividing: A moved more than B when `|changeA| × prevB > |changeB| × prevA`, where `change = close − prev`.
 
 ### Cases the assignment leaves open
 
 | Case | Decision |
 |---|---|
-| Fewer than 21 trading days up to and including the brief date | Show "Not enough history" and no flags. Show close and day change, which need only two days. Leave out volume ratio, high and low. It sorts in the "none" group by its day change, as the rule says |
-| Only one trading day of data | Same, without a day change |
-| A watchlist stock didn't trade on the brief date, but others did | Show a card that says "No trade on this date", with no facts and no flags, after all other cards. Showing an older price as if it were today's would be wrong |
+| Fewer than 21 trading days up to and including the brief date | Show "Not enough history" and no flags. Show close, previous close and day change, which need only two days. Leave out volume ratio, high and low. It sorts in the "none" group by its day change, as the rule says |
+| Only one trading day of data | Same, without a previous close or day change. It sorts after every card in the "none" group that has a day change, and before the "No price data for this date" cards. Ties go by symbol |
+| A watchlist stock has no price row on the brief date, but others do | Show a card that says "No price data for this date", with no facts and no flags, after all other cards. Ties go by symbol. Showing an older price as if it were today's would be wrong. The card doesn't say "no trade", because the app can't know that: the stock may not have traded, or the import may have rejected its row |
 | The date has no data for any stock | 404, `NO_DATA_FOR_DATE` |
 | Average volume is 0 | No volume ratio and no Volume spike |
 | The watchlist is empty | 200 with no cards; the page says how to add a stock |
@@ -126,7 +132,29 @@ Symbols are trimmed and upper-cased. Every error has the same shape, and an unex
 { "error": { "code": "UNKNOWN_SYMBOL", "message": "No stock with symbol ABC." } }
 ```
 
-The brief query reads at most 21 rows per stock with one SQL window query (`ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY trade_date DESC)`), plus how many days of history exist. The engine does all the calculations.
+The brief query reads at most 21 price rows per stock, in one round trip:
+
+```sql
+SELECT w.symbol, p.trade_date, p.close, p.volume
+FROM watchlist_items w
+LEFT JOIN LATERAL (
+  SELECT trade_date, close, volume
+  FROM daily_prices
+  WHERE symbol = w.symbol AND trade_date <= $1
+  ORDER BY trade_date DESC
+  LIMIT 21
+) p ON true
+ORDER BY w.symbol, p.trade_date DESC
+```
+
+- For each stock, Postgres can start at the brief date in the primary key index `(symbol, trade_date)`, walk backwards and stop after 21 rows. A `ROW_NUMBER()` window query returns the same rows but reads the stock's whole history up to that date first.
+- `LEFT JOIN` keeps a stock with no rows, so it still gets its "No price data for this date" card. A stock whose newest row is older than the brief date gets the same card.
+- There is no separate count of history. 21 rows mean there is enough; fewer rows are the number of days to show.
+- When it is built, check with `EXPLAIN ANALYZE` on a larger generated data set that it stops at 21 rows per stock.
+
+The engine does all the calculations.
+
+Each card in the brief response includes the previous close and its date (`YYYY-MM-DD`). Both are null when there is no previous trading day or no price data for the brief date.
 
 ## 7. Web app
 
@@ -151,19 +179,23 @@ Calculated separately from the application, straight from the sample sheet. The 
 | 7 | HORIZONAUTO | 466.44 | 0.05 | | | | Not enough history (15 days) |
 | 8 | EVERGREENFMCG | 1827.50 | 0.00 | 1.11 | 1903.64 | 1825.12 | none |
 
-Import: 445 rows read, 441 stored, 1 exact duplicate (ALPHAENG, 4 Nov) and 3 rejected (BHARATCHEM 11 Dec, volume; EVERGREENFMCG 4 Dec, negative close; CORALBANK, date). BHARATCHEM 11 Dec and EVERGREENFMCG 4 Dec must still exist, from their valid rows. On 4 Dec GANGAPHARMA has no row, which tests "No trade on this date".
+Import: 445 rows read, 441 stored, 1 exact duplicate (ALPHAENG, 4 Nov) and 3 rejected (BHARATCHEM 11 Dec, volume; EVERGREENFMCG 4 Dec, negative close; CORALBANK, date). BHARATCHEM 11 Dec and EVERGREENFMCG 4 Dec must still exist, from their valid rows. On 4 Dec GANGAPHARMA has no row, which tests "No price data for this date".
 
 If the app and this table disagree, find out why before changing either.
 
 ## 9. Tests
 
-- **Engine:** each calculation; each flag just below, at and just above its limit, up and down; close equal to the 20-day high or low gives no flag; several flags on one stock; 20 days against 21; a gap in trading days; every ordering rule including ties; the sentence for up, down and little changed.
-- **Import:** each rejection reason; duplicates; the broken row before and after its valid twin; two runs give the same rows.
+- **Engine:** each calculation; each percentage and volume flag just below, exactly at and just above its limit, with moves up and down; New 20-day high and New 20-day low, each with the close just inside, equal to and just beyond the old value (equal gives no flag); a stock with no row on the brief date gets the "No price data for this date" card, even when it has older rows; several flags on one stock; 20 days against 21; a gap in trading days; every ordering rule including ties; the sentence for up, down and little changed; display rounding towards zero just below a limit (4.996% shows as 4.99%, a volume ratio of 1.96 as 1.9).
+- **Import:** each rejection reason; duplicates; the broken row before and after its valid twin; two runs give the same rows, and the second reports 0 inserted, 0 updated and 441 unchanged.
 - **API:** success and every error in section 6, against a real Postgres.
 - **Whole path:** import the sample file, ask for the 17 Dec brief, compare with section 8.
 
 ## 10. Left out on purpose
 
-Login, several users, live market data, caching, and a rate limit on the public demo. With more time: a table of past import runs, NestJS if the API grew, and a stored brief per date.
+Login, several users, live market data, caching, and a rate limit on the public demo.
+
+Known limitation: anyone with the link can change the shared watchlist, through the web page or the API. They can't change prices. The fix is login, with a watchlist per user.
+
+With more time: a table of past import runs, NestJS if the API grew, a stored brief per date, and for very large files a staging table loaded with `COPY`, then compared and upserted in SQL.
 
 Extras, only after the core is tested: a date picker on the brief page, and a GitHub Actions workflow that runs the tests.
