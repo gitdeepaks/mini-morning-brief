@@ -1,0 +1,23 @@
+{
+  "name": "mini-morning-brief",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "build:contracts": "npm run build -w @mini-morning-brief/contracts",
+    "dev": "npm run build:contracts && concurrently --kill-others --names contracts,api,web \"npm run dev -w @mini-morning-brief/contracts\" \"npm run dev -w @mini-morning-brief/api\" \"npm run dev -w @mini-morning-brief/web\"",
+    "build": "npm run build:contracts && npm run build -w @mini-morning-brief/api -w @mini-morning-brief/web",
+    "typecheck": "npm run build:contracts && npm run typecheck --workspaces",
+    "lint": "npm run build:contracts && eslint .",
+    "test": "npm run build:contracts && npm run test -w @mini-morning-brief/api -w @mini-morning-brief/web"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}
