@@ -6,6 +6,8 @@
   "scripts": {
     "build:contracts": "npm run build -w @mini-morning-brief/contracts",
     "dev": "npm run build:contracts && concurrently --kill-others --names contracts,api,web \"npm run dev -w @mini-morning-brief/contracts\" \"npm run dev -w @mini-morning-brief/api\" \"npm run dev -w @mini-morning-brief/web\"",
+    "db:migrate": "npm run db:migrate -w @mini-morning-brief/api",
+    "import": "npm run import -w @mini-morning-brief/api --",
     "build": "npm run build:contracts && npm run build -w @mini-morning-brief/api -w @mini-morning-brief/web",
     "typecheck": "npm run build:contracts && npm run typecheck --workspaces",
     "lint": "npm run build:contracts && eslint .",
