@@ -102,7 +102,7 @@ _Avoid_: Fixed row, bad data
 A valid row identical to an earlier valid row for the same stock and date.
 
 **Conflict**:
-Two valid rows in one file for the same stock and date with different values. The first is kept and the disagreement is reported.
+Valid rows in one file that disagree: different values for the same stock and date, or different names or sectors for one stock. The first is kept and the disagreement is reported.
 _Avoid_: Duplicate
 
 **Correction**:
