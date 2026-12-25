@@ -48,6 +48,7 @@ test.each([
   ["2026-12-10,CORALBANK,Coral Bank Ltd,Banking,850,855,845,-5,1400000", ["close is not above 0"]],
   [TOO_MANY_DECIMALS, ["close has more than 2 decimals"]],
   ["2026-12-10,CORALBANK,Coral Bank Ltd,Banking,850,10000000000,845,852,1400000", ["high is too large"]],
+  [`2026-12-10,CORALBANK,Coral Bank Ltd,Banking,850,${"9".repeat(400)},845,852,1400000`, ["high is too large"]],
   ["2026-12-10,CORALBANK,Coral Bank Ltd,Banking,850,855,845,852,", ["volume is missing"]],
   ["2026-12-10,CORALBANK,Coral Bank Ltd,Banking,850,855,845,852,1.5", ["volume is not a whole number"]],
   ["2026-12-10,CORALBANK,Coral Bank Ltd,Banking,850,855,845,852,-1", ["volume is negative"]],
@@ -106,13 +107,13 @@ test("identical rows count as duplicates, even when a number is written differen
   expect(result).toEqual({ ...read(GOOD), rowsRead: 3, duplicates: 2 });
 });
 
-test("two valid rows that differ keep the first and report a conflict", () => {
+test("two valid rows that differ keep the first and report a conflict, and a repeat of either is a duplicate", () => {
   const different = GOOD.replace("852,", "853,");
 
-  const result = read(GOOD, different);
+  const result = read(GOOD, different, different, GOOD);
 
   expect(result.prices).toEqual(read(GOOD).prices);
-  expect(result.duplicates).toBe(0);
+  expect(result.duplicates).toBe(2);
   expect(result.conflicts).toEqual([
     { line: 3, raw: different, reason: "differs from line 2 for CORALBANK on 2026-12-10; line 2 is kept" },
   ]);

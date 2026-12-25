@@ -1,19 +1,25 @@
 import type { SourceLine, ValidRow } from "./parse-rows.js";
-import { COLUMNS, type PriceRow } from "./price-row.js";
+import type { PriceRow } from "./price-row.js";
 
 export type Instrument = Pick<PriceRow, "symbol" | "name" | "sector">;
 export type Conflict = SourceLine & { reason: string };
 
 export function removeDuplicates(valid: ValidRow[]): { kept: ValidRow[]; duplicates: number; conflicts: Conflict[] } {
   const firstByKey = new Map<string, ValidRow>();
+  const seen = new Set<string>();
   const conflicts: Conflict[] = [];
   let duplicates = 0;
   for (const current of valid) {
+    const identity = JSON.stringify(current.row);
+    if (seen.has(identity)) {
+      duplicates += 1;
+      continue;
+    }
+    seen.add(identity);
     const { symbol, date } = current.row;
     const key = `${date},${symbol}`;
     const first = firstByKey.get(key);
     if (first === undefined) firstByKey.set(key, current);
-    else if (isSameRow(first.row, current.row)) duplicates += 1;
     else conflicts.push(conflict(current, `differs from line ${String(first.line)} for ${symbol} on ${date}`, first));
   }
   return { kept: [...firstByKey.values()], duplicates, conflicts };
@@ -34,10 +40,6 @@ export function collectInstruments(rows: ValidRow[]): { instruments: Instrument[
   }
   const instruments = [...firstBySymbol.values()].map(({ row: { symbol, name, sector } }) => ({ symbol, name, sector }));
   return { instruments, conflicts };
-}
-
-function isSameRow(a: PriceRow, b: PriceRow): boolean {
-  return COLUMNS.every((column) => a[column] === b[column]);
 }
 
 function conflict({ line, raw }: SourceLine, problem: string, first: SourceLine): Conflict {

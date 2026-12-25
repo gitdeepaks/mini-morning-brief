@@ -16,13 +16,13 @@ export type PriceFile = {
 export function readPrices(csvText: string): PriceFile {
   const { rowsRead, valid, rejections } = parseRows(csvText);
   const { kept, duplicates, conflicts } = removeDuplicates(valid);
-  const { instruments, conflicts: nameConflicts } = collectInstruments(kept);
+  const { instruments, conflicts: instrumentConflicts } = collectInstruments(kept);
   return {
     rowsRead,
     instruments,
     prices: kept.map(({ row }) => toPrice(row)),
     duplicates,
-    conflicts: [...conflicts, ...nameConflicts],
+    conflicts: [...conflicts, ...instrumentConflicts],
     rejections,
   };
 }
