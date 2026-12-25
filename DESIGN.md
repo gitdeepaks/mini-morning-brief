@@ -98,7 +98,7 @@ All windows are counted in **that stock's own trading days**, not calendar days.
 
 **Exact comparisons.** Flags are decided on exact integers, not on rounded or floating-point numbers. Prices are handled in paise. With `move = |close − prev|`: Large is `move × 100 >= 5 × prev`; Notable is `move × 100 >= 2 × prev` when it isn't Large; Volume spike is `volume × 20 >= 2 × (sum of the 20 volumes)`. Rounding happens only when a number is displayed. When rounding would make a number look like it reached a flag limit that it didn't reach, it is rounded towards zero instead. So 4.996% displays as 4.99% and is Notable, and a volume ratio of 1.96 displays as 1.9 with no Volume spike.
 
-**Order of cards.** Highest flag level first (Critical, Caution, Info, none), then the size of the day change, largest first, ignoring its sign. Ties go by symbol, A to Z. The size comparison is exact too, in paise and without dividing: A moved more than B when `|changeA| × prevB > |changeB| × prevA`, where `change = close − prev`.
+**Order of cards.** Highest flag level first (Critical, Caution, Info, none), then the size of the day change, largest first, ignoring its sign. Ties go by symbol, A to Z. The size comparison is exact too, in paise and without dividing: A moved more than B when `|changeA| × prevB > |changeB| × prevA`, where `change = close − prev`. This comparison uses `BigInt`, because two prices near the import limit multiply to far more than `Number.MAX_SAFE_INTEGER`, and rounding could swap two cards.
 
 ### Cases the assignment leaves open
 
@@ -117,6 +117,11 @@ All windows are counted in **that stock's own trading days**, not calendar days.
 Built from a template, using only calculated facts:
 
 > ALPHAENG closed at ₹1,412.71, up 3.20%, on 2.6 times its 20-day average volume.
+
+A part without data is left out:
+
+- No volume ratio: "HORIZONAUTO closed at ₹466.44, up 0.05%."
+- Only one trading day: "HORIZONAUTO closed at ₹466.44."
 
 Prices use Indian digit grouping (`en-IN`). Change has 2 decimals and volume ratio has 1.
 

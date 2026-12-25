@@ -52,6 +52,21 @@ test.each([
   expect(sentenceFor("TEST", { ...ALPHAENG, close })).toContain(`TEST closed at ${price}, `);
 });
 
-// DESIGN.md doesn't give the wording for these yet.
-test.todo("a stock with a day change but no volume ratio");
-test.todo("a stock with only one trading day");
+const HORIZONAUTO: Facts = {
+  close: 46_644,
+  volume: 691_196,
+  previousClose: { date: "2026-12-16", close: 46_623 },
+  window: null,
+  changePercent: "0.05",
+  volumeRatio: null,
+};
+
+test("a stock with a day change but no volume ratio leaves out the volume", () => {
+  expect(sentenceFor("HORIZONAUTO", HORIZONAUTO)).toBe("HORIZONAUTO closed at ₹466.44, up 0.05%.");
+});
+
+test("a stock with only one trading day leaves out the day change and the volume", () => {
+  const facts = { ...HORIZONAUTO, previousClose: null, changePercent: null };
+
+  expect(sentenceFor("HORIZONAUTO", facts)).toBe("HORIZONAUTO closed at ₹466.44.");
+});

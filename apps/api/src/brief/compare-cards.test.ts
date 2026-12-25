@@ -72,6 +72,14 @@ test("day changes that round to the same percentage are still compared exactly",
   expectOrder(complete("B", [], 29_999, 30_099), complete("A", [], 30_000, 30_100));
 });
 
+test("day changes are compared exactly for prices near the import limit", () => {
+  // B moved more, by 1 part in about 8,100,000,000,000,000,000,000.
+  expectOrder(
+    complete("B", [], 900_000_000_101, 909_000_000_102),
+    complete("A", [], 900_000_000_001, 909_000_000_001),
+  );
+});
+
 test("equal day changes go by symbol, A to Z, at any price and in either direction", () => {
   expectOrder(
     complete("A", [NOTABLE], 20_000, 20_600),
