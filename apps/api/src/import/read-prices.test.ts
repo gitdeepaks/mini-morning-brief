@@ -66,6 +66,15 @@ test.each([
   expect(result.prices).toHaveLength(1);
 });
 
+test("rejects only the row that contains a NUL character", () => {
+  const raw = GOOD.replace("Coral Bank", "Coral\0Bank");
+
+  const result = read(raw, GOOD);
+
+  expect(result.rejections).toEqual([{ line: 2, raw, reasons: ["contains a NUL character"] }]);
+  expect(result.prices).toEqual(read(GOOD).prices);
+});
+
 test("accepts the largest price and volume, a volume of 0 and a quoted comma", () => {
   const largest = '2026-12-10,A,"A, Ltd",IT,1,9999999999.99,1,1,100000000000000';
 

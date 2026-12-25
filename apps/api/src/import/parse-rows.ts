@@ -28,6 +28,7 @@ function splitLines(csvText: string): string[] {
 }
 
 function parseRow(raw: string): { row: PriceRow } | { reasons: string[] } {
+  if (raw.includes("\0")) return { reasons: ["contains a NUL character"] };
   const fields = splitFields(raw);
   if (fields === undefined) return { reasons: ["quotes are broken"] };
   if (fields.length !== COLUMNS.length) {
