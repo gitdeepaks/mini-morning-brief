@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import { defineConfig } from "prisma/config";
+import { z } from "zod";
 
 if (existsSync(".env")) process.loadEnvFile();
 
-const url = process.env.DATABASE_URL;
+const { DATABASE_URL: url } = z.object({ DATABASE_URL: z.url().optional() }).parse(process.env);
 
 export default defineConfig({
   schema: "prisma/schema.prisma",

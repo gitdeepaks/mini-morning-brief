@@ -1,5 +1,5 @@
 import type { PriceFile } from "./read-prices.js";
-import type { StoreResult } from "./store-prices.js";
+import type { Changes, StoreResult } from "./store-prices.js";
 
 export function formatSummary(file: PriceFile, stored: StoreResult): string {
   return [
@@ -15,7 +15,7 @@ export function formatSummary(file: PriceFile, stored: StoreResult): string {
   ].join("\n");
 }
 
-function formatChanges({ inserted, updated, unchanged }: Record<"inserted" | "updated" | "unchanged", unknown[]>): string {
+function formatChanges({ inserted, updated, unchanged }: Changes<unknown>): string {
   return `${String(inserted.length)} inserted, ${String(updated.length)} updated, ${String(unchanged.length)} unchanged`;
 }
 

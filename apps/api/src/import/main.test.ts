@@ -58,7 +58,7 @@ test("the sample file is stored, and a second run in another time zone changes n
   expect(first.stdout).toContain("Duplicates:  1\nConflicts:   0\nRejected:    3\n");
   expect(first.stdout).toContain("line 145: volume is missing\n    2026-12-11,BHARATCHEM,");
   expect(afterFirst.prices).toHaveLength(441);
-  expect(second.stdout).toContain("Prices:      0 inserted, 0 updated, 441 unchanged\n");
+  expect(second.stdout).toContain("Prices:      0 inserted, 0 updated, 441 unchanged\nInstruments: 0 inserted, 0 updated, 8 unchanged\n");
   expect(await storedRows()).toEqual(afterFirst);
 });
 
@@ -82,6 +82,15 @@ test.each([
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("close is not above 0");
   expect((await storedRows()).prices.map(({ close }) => close.toFixed(2))).toEqual(["852.00"]);
+});
+
+test("a file with more values than Postgres allows parameters is stored", async () => {
+  const day = (index: number) => new Date(Date.UTC(1990, 0, 1 + index)).toISOString().slice(0, 10);
+
+  const result = await importRows(...Array.from({ length: 10_000 }, (_, index) => GOOD.replace("2026-12-10", day(index))));
+
+  expect(result.stdout).toContain("Prices:      10000 inserted");
+  expect(await database.dailyPrice.count()).toBe(10_000);
 });
 
 test("a later file corrects changed prices and names, and leaves the rest alone", async () => {

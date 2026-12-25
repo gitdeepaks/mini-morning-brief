@@ -3,7 +3,10 @@ import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import type { Instrument } from "./duplicates.js";
 import type { Price } from "./read-prices.js";
 
-type Changes<Row> = { inserted: Row[]; updated: Row[]; unchanged: Row[] };
+// Prisma's default of 5 seconds is too short for a large file or a slow connection.
+const TRANSACTION_TIMEOUT_MS = 60_000;
+
+export type Changes<Row> = { inserted: Row[]; updated: Row[]; unchanged: Row[] };
 export type StoreResult = { instruments: Changes<Instrument>; prices: Changes<Price> };
 
 export async function storePrices(
@@ -11,12 +14,12 @@ export async function storePrices(
   file: { instruments: Instrument[]; prices: Price[] },
 ): Promise<StoreResult> {
   return database.$transaction(async (transaction) => {
-    const instruments = compare(file.instruments, await readInstruments(transaction, file.instruments), ({ symbol }) => symbol);
+    const instruments = compare(file.instruments, await readStoredInstruments(transaction, file.instruments), ({ symbol }) => symbol);
     const prices = compare(file.prices, await readStoredPrices(transaction, file), ({ symbol, date }) => `${date},${symbol}`);
     await writeInstruments(transaction, [...instruments.inserted, ...instruments.updated]);
     await writePrices(transaction, [...prices.inserted, ...prices.updated]);
     return { instruments, prices };
-  });
+  }, { timeout: TRANSACTION_TIMEOUT_MS });
 }
 
 function compare<Row>(incoming: Row[], stored: Row[], keyOf: (row: Row) => string): Changes<Row> {
@@ -31,7 +34,7 @@ function compare<Row>(incoming: Row[], stored: Row[], keyOf: (row: Row) => strin
   return changes;
 }
 
-function readInstruments(transaction: Prisma.TransactionClient, instruments: Instrument[]): Promise<Instrument[]> {
+function readStoredInstruments(transaction: Prisma.TransactionClient, instruments: Instrument[]): Promise<Instrument[]> {
   return transaction.instrument.findMany({ where: { symbol: { in: instruments.map(({ symbol }) => symbol) } } });
 }
 
