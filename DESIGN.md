@@ -64,7 +64,7 @@ Order matters: **validate every row first, then remove duplicates, then write.**
    - high or low doesn't contain the other prices
    - it doesn't have exactly 9 columns, because finding the wrong comma would be a guess
    - it contains a NUL character, because Postgres can't store one and it would fail the whole import
-3. Never repair or guess a value. A skipped row is visible in the log; a guessed one is not.
+3. Never repair or guess a value. A skipped row is visible in the log; a guessed one is not. Upper-casing the symbol while parsing, before duplicates are removed, is not a repair: `abc` and `ABC` are the same stock, and the API upper-cases symbols too.
 4. Among valid rows with the same symbol and date: identical rows count as one duplicate. If they differ, keep the first and log a conflict. Keeping the first is a choice, not a correction: rejecting both would lose the day and show "No price data for this date" although the file has usable prices. The conflict is logged so it can be checked. If valid rows give one symbol different names or sectors, all their prices are kept, the first name and sector win, and a conflict is logged.
 5. Upsert instruments and prices in one transaction. A failed import leaves the database as it was. A later import overwrites stored rows for the same symbol and date, because a new file is treated as a correction. Inside the transaction, for instruments and prices alike:
    - **Read** the stored rows for the file's symbols and date range in one query.
