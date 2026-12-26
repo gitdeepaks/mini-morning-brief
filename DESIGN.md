@@ -22,6 +22,16 @@ CSV file ──> import job ──> PostgreSQL ──> brief engine ──> Expr
 
 The browser talks only to Next.js. Next.js calls the API from the server (Server Components to read, Server Actions to change the watchlist), so the API needs no CORS setup, pages arrive with their data, and the API address is configured in one place. This is for simplicity, not security: the API is public and has no login, and CORS would not stop a caller that isn't a browser.
 
+### Where it runs
+
+| | Local | Live |
+|---|---|---|
+| Web app and API | Docker Compose, one container each | Two Vercel projects, one per app. A merge to `main` deploys both |
+| Database | Postgres 17 in Docker | Postgres 18 on Neon, in the same region as the API (US East) |
+| Migrations and sample import | Run on every `docker compose up` | Run by hand, over Neon's direct address. A deploy doesn't run them, so a new migration must be applied before the code that needs it |
+
+The live API connects through Neon's connection pooler, because Vercel can run several copies of it at once. Neon suspends the database after 5 idle minutes and wakes it on the next request.
+
 ## 2. Stack and why
 
 | Choice | Reason | What we give up |
@@ -32,7 +42,8 @@ The browser talks only to Next.js. Next.js calls the API from the server (Server
 | Next.js App Router | Server rendering | |
 | npm workspaces | One install for both apps and the shared contracts, with no extra tool | |
 | Vitest | Fast, works with TypeScript directly | |
-| Docker Compose | One command starts the database, migrations, sample import, API and web app. A reviewer needs only Docker | It doesn't cover hosting. The image is about 1 GB, because the migrations need the Prisma CLI |
+| Vercel and Neon for the live version | Nobody has to look after a server, and both have a free plan | The first request after idle time is slower, and migrations are run by hand |
+| Docker Compose | One command starts the database, migrations, sample import, API and web app. A reviewer needs only Docker | The live version is hosted separately. The image is about 1 GB, because the migrations need the Prisma CLI |
 
 ## 3. Data model
 
@@ -202,9 +213,9 @@ If the app and this table disagree, find out why before changing either.
 
 ## 10. Left out on purpose
 
-Login, several users, live market data, caching, hosting, and a rate limit, which a public copy would need.
+Login, several users, live market data, caching, and a rate limit, which the public live version would need.
 
-Known limitation: anyone who can reach the app can change the shared watchlist, through the web page or the API. They can't change prices. The fix is login, with a watchlist per user.
+Known limitation: anyone with the live link can change the shared watchlist, through the web page or the API. They can't change prices. The fix is login, with a watchlist per user.
 
 With more time: a table of past import runs, NestJS if the API grew, a stored brief per date, and for very large files a staging table loaded with `COPY`, then compared and upserted in SQL.
 

@@ -2,6 +2,8 @@
 
 A user keeps a watchlist of stocks. The app shows one card per stock for the latest day in the data: close, change, flags such as "Large move", and one plain sentence. It reports facts only. It gives no advice and no predictions, and it uses no AI model. The prices are fictional.
 
+**Live:** <https://mini-morning-brief-xi.vercel.app>. There is one shared watchlist, and anyone with the link can change it.
+
 [DESIGN.md](DESIGN.md) has the full rules, [GLOSSARY.md](GLOSSARY.md) the terms, and [docs/adr](docs/adr) the reasons behind the main decisions.
 
 ## Start it with Docker
@@ -106,11 +108,12 @@ Cases the assignment left open:
 
 ## Known limits
 
-- There is no login. Anyone who can reach the app can change the one shared watchlist.
+- There is no login. Anyone with the live link can change the one shared watchlist, so it may not hold all 8 stocks when you open it.
 - The web page shows only the latest day. The API takes any date: `/brief?date=2026-12-04`.
-- The app runs only locally, and the checks aren't run automatically on GitHub.
+- The live database sleeps after 5 minutes without use, so the first load after that is slower.
+- The checks aren't run automatically on GitHub.
 
-With more time I would add login with a watchlist per user, automatic checks on GitHub, hosting, a date picker, and a record of past imports.
+With more time I would add login with a watchlist per user, automatic checks on GitHub, a date picker, and a record of past imports.
 
 ## Time spent
 
