@@ -20,6 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <SiteNav />
         </header>
         <main id="content" tabIndex={-1}>{children}</main>
+        <footer>The data is fictional, and the brief is not advice.</footer>
       </body>
     </html>
   );
