@@ -28,7 +28,8 @@ const volume = z
 
 const columnsSchema = z.object({
   date,
-  symbol: requiredText,
+  // The watchlist upper-cases symbols too, so a stock stored in lower case could never be added.
+  symbol: requiredText.toUpperCase(),
   name: requiredText,
   sector: requiredText,
   open: price,

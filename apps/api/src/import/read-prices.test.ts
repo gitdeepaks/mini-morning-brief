@@ -128,6 +128,15 @@ test("two valid rows that differ keep the first and report a conflict, and a rep
   ]);
 });
 
+test("a symbol is upper-cased before duplicates are looked for", () => {
+  const lowerCase = GOOD.replace("CORALBANK", "coralbank");
+  const different = lowerCase.replace("1400000", "9");
+
+  expect(read(lowerCase)).toEqual(read(GOOD));
+  expect(read(lowerCase, GOOD)).toMatchObject({ prices: [{ symbol: "CORALBANK" }], duplicates: 1, conflicts: [] });
+  expect(read(GOOD, different)).toMatchObject({ prices: [{ volume: 1_400_000 }], duplicates: 0, conflicts: [{ line: 3, raw: different }] });
+});
+
 test("a symbol with two names keeps both prices and the first name, and reports each other name once", () => {
   const renamed = GOOD.replace("Ltd", "Limited").replace("12-10", "12-11");
 
