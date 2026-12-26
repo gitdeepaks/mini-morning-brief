@@ -1,6 +1,6 @@
 # Express over NestJS
 
-The assignment prefers NestJS and accepts Express. We chose Express because the author knows it well and hasn't used NestJS in production, and because an API with a handful of routes gains little from modules and dependency injection.
+The assignment prefers NestJS and accepts Express. We chose Express because it is small and easy to explain and change, and because an API with a handful of routes gains little from modules and dependency injection.
 
 ## Consequences
 
