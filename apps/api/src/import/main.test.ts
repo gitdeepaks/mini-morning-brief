@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createDatabase } from "../database.js";
+import { clearDatabase } from "../test/clear-database.js";
 import { TEST_DATABASE_URL } from "../test/test-database-url.js";
 
 const HEADER = "date,symbol,name,sector,open,high,low,close,volume";
@@ -21,8 +22,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await database.dailyPrice.deleteMany();
-  await database.instrument.deleteMany();
+  await clearDatabase(database);
 });
 
 afterAll(async () => {
