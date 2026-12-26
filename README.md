@@ -74,7 +74,7 @@ The file must be UTF-8 and start with `date,symbol,name,sector,open,high,low,clo
 
 ## Bad rows
 
-Each row is checked first, then duplicates are removed, then the rest is stored in one transaction. A bad row is reported with its line and reason, never repaired. The sample file has 445 rows and 441 are stored:
+Each row is checked first, then duplicates are removed, then the rest is stored in one transaction. A bad row is reported with its line and reason, never repaired. The only clean-up is trimming spaces around a symbol and upper-casing it. The sample file has 445 rows and 441 are stored:
 
 | Line | Row | What happens |
 |---|---|---|
@@ -114,8 +114,13 @@ With more time I would add login with a watchlist per user, automatic checks on 
 
 ## Time spent
 
-> **TO FILL IN**
+About three days from start to finish (23 to 26 December), alongside other work.
 
 ## How I used AI tools
 
-> **TO FILL IN**
+I used Claude and Claude Code throughout, and directed the work.
+
+- **Design:** I made the design decisions. Claude helped me think them through and draft DESIGN.md.
+- **Code:** Claude Code wrote the code, tests and Docker setup in this repository, in separate pull requests that I directed.
+- **Brief rules:** I wrote my own versions of `calculateFacts`, `flagsFor` and `compareCards` to make sure I understood the flow. Claude Code wrote the versions in this repository, to keep the code consistent.
+- **Checks:** AI tools also reviewed the changes. The brief for 17 December was compared with a table calculated separately from the app.
