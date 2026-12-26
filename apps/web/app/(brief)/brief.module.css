@@ -1,0 +1,94 @@
+.empty {
+  margin-top: var(--space-4);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.card h2 {
+  margin: 0;
+}
+
+.name {
+  color: var(--muted);
+  font: var(--size-body) / 1.2 var(--sans);
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  font-size: var(--size-large);
+  font-variant-numeric: tabular-nums;
+}
+
+.price strong {
+  font-size: var(--size-title);
+  line-height: 1.2;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+
+.flags li {
+  padding: var(--space-1) var(--space-2);
+  border-left: 4px solid;
+}
+
+.flags [data-level="Critical"] {
+  background: var(--critical-tint);
+  color: var(--critical);
+}
+
+.flags [data-level="Caution"] {
+  background: var(--caution-tint);
+  color: var(--caution);
+}
+
+.flags [data-level="Info"] {
+  background: var(--info-tint);
+  color: var(--info);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-1) 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}

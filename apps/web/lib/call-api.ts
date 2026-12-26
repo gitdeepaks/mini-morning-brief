@@ -6,8 +6,8 @@ import { sendRequest, type ApiRequest, type Reply } from "./send-request";
 // A failure carries a message that can be shown as it is.
 export type ApiResult<Data> = { ok: true; data: Data } | { ok: false; message: string };
 
-export const UNAVAILABLE = "The API or its database is unavailable. Please try again in a moment.";
-export const UNEXPECTED = "The API answered, but not in the expected format.";
+const UNAVAILABLE = "The API or its database is unavailable. Please try again in a moment.";
+const UNEXPECTED = "The API answered, but not in the expected format.";
 
 export async function callApi<Data>(
   apiUrl: string,

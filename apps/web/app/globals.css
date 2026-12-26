@@ -9,6 +9,10 @@
   --accent: #1d5a66;
   --critical: #96291d;
   --critical-tint: #faeae7;
+  --caution: #6f4b00;
+  --caution-tint: #faf0d9;
+  --info: #23507f;
+  --info-tint: #e7eff8;
 
   --serif: "Iowan Old Style", Charter, "Palatino Linotype", Georgia, serif;
   --sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
@@ -44,6 +48,12 @@ header {
   gap: var(--space-1) var(--space-4);
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--ink);
+}
+
+footer {
+  margin-top: var(--space-5);
+  color: var(--muted);
+  font-size: var(--size-small);
 }
 
 nav {
