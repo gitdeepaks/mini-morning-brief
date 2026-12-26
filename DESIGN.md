@@ -60,7 +60,7 @@ Order matters: **validate every row first, then remove duplicates, then write.**
    - a price has more than 2 decimals, because Postgres would round it silently
    - a price is above 9,999,999,999.99, the most `NUMERIC(12,2)` holds, because one such row would fail the whole import
    - volume is missing, not a whole number, or negative
-   - volume is above 100,000,000,000,000: the brief computes up to 40 × the largest volume, and this keeps that below `Number.MAX_SAFE_INTEGER`
+   - volume is above 100,000,000,000,000: the Volume spike rule computes up to 40 × the largest volume, and this keeps that below `Number.MAX_SAFE_INTEGER`. The displayed volume ratio computes 200 × the volume, which can go above it but stays exact, because every multiple of 200 is a multiple of 8 and those are exact up to 8 × that limit
    - high or low doesn't contain the other prices
    - it doesn't have exactly 9 columns, because finding the wrong comma would be a guess
    - it contains a NUL character, because Postgres can't store one and it would fail the whole import
