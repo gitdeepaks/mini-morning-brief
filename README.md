@@ -34,7 +34,7 @@ npm run dev
 
 The example values work as they are. The database is on port 5433, and it is the same one the full Docker start uses.
 
-Checks, which need the database running:
+Checks:
 
 ```sh
 npm run typecheck
@@ -43,7 +43,7 @@ npm run test
 npm run build
 ```
 
-The tests use their own database, `brief_test`, so they don't touch your data.
+The tests need Postgres running. They use their own database, `brief_test`, so they don't touch your data.
 
 ## Import another price file
 
