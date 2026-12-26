@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { toIsoDate, toPaise } from "../database.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import type { Instrument } from "./duplicates.js";
 import type { Price } from "./read-prices.js";
@@ -53,17 +54,13 @@ async function readStoredPrices(
   });
   return stored.map(({ symbol, tradeDate, open, high, low, close, volume }) => ({
     symbol,
-    date: tradeDate.toISOString().slice(0, 10),
+    date: toIsoDate(tradeDate),
     open: toPaise(open),
     high: toPaise(high),
     low: toPaise(low),
     close: toPaise(close),
     volume: Number(volume),
   }));
-}
-
-function toPaise(rupees: Prisma.Decimal): number {
-  return rupees.times(100).toNumber();
 }
 
 // Rows travel as one JSON parameter, because Postgres allows only 65,535 parameters in a query.

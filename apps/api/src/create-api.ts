@@ -1,5 +1,6 @@
 import type { HealthResponse } from "@mini-morning-brief/contracts";
 import express, { Router } from "express";
+import { briefRoutes } from "./brief/brief-routes.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import { ApiError } from "./http/api-error.js";
 import { handleErrors, rejectUnknownRoute } from "./http/handle-errors.js";
@@ -15,6 +16,7 @@ export function createApi(database: PrismaClient): Router {
     response.json(body);
   });
   api.use(watchlistRoutes(database));
+  api.use(briefRoutes(database));
 
   api.use(rejectUnknownRoute);
   api.use(handleErrors);
