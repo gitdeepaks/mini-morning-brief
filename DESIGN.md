@@ -15,7 +15,7 @@ CSV file ──> import job ──> PostgreSQL ──> brief engine ──> Expr
 | Part | Where | Job |
 |---|---|---|
 | Import job | `apps/api/src/import/` | Read the CSV, reject bad rows with a reason, upsert the rest |
-| Brief engine | `apps/api/src/brief/` | Facts, flags, ordering and the sentence. Pure functions: no database, no clock, no network |
+| Brief engine | `apps/api/src/brief/`, starting at `build-brief.ts` | Facts, flags, ordering and the sentence. Pure functions: no database, no clock, no network. The brief's route, service and database query are in the same folder, in the `brief-*.ts` files |
 | API | `apps/api/src/` | Routes, input validation, error responses, database queries |
 | Web app | `apps/web/` | Watchlist page and brief page |
 | Shared contracts | `packages/contracts/` | Zod schemas for API requests and responses, used by both apps |
@@ -29,10 +29,10 @@ The browser talks only to Next.js. Next.js calls the API from the server (Server
 | TypeScript everywhere, strict mode, Node.js runtime | One language across import, API and web. The assignment prefers Python for the import but accepts Node.js | The Python preference |
 | Express | Accepted by the assignment, small, easy to explain and to change live | NestJS is preferred there; its modules and decorators add structure this size of app doesn't need |
 | PostgreSQL with Prisma 7 (not the newer 8) and `@prisma/adapter-pg` | Migrations, typed queries, same adapter for local Docker and hosted Postgres. I already run 7 in production, so I can explain it and change it live | Some raw SQL for the brief query, the bulk upsert and the check constraints |
-| Next.js App Router | Server rendering, runs on Vercel | |
-| npm workspaces | A reviewer needs only Node and Docker | |
+| Next.js App Router | Server rendering | |
+| npm workspaces | One install for both apps and the shared contracts, with no extra tool | |
 | Vitest | Fast, works with TypeScript directly | |
-| Two Vercel projects (web, API) and a new Neon database | Free, and one platform for both apps | |
+| Docker Compose | One command starts the database, migrations, sample import, API and web app. A reviewer needs only Docker | It doesn't cover hosting. The image is about 1 GB, because the migrations need the Prisma CLI |
 
 ## 3. Data model
 
@@ -62,9 +62,9 @@ Order matters: **validate every row first, then remove duplicates, then write.**
    - volume is missing, not a whole number, or negative
    - volume is above 100,000,000,000,000: the Volume spike rule computes up to 40 × the largest volume, and this keeps that below `Number.MAX_SAFE_INTEGER`. The displayed volume ratio computes 200 × the volume, which can go above it but stays exact, because every multiple of 200 is a multiple of 8 and those are exact up to 8 × that limit
    - high or low doesn't contain the other prices
-   - it doesn't have exactly 9 columns, because finding the wrong comma would be a guess
+   - its quotes are broken, or it doesn't have exactly 9 columns, because finding the wrong quote or comma would be a guess
    - it contains a NUL character, because Postgres can't store one and it would fail the whole import
-3. Never repair or guess a value. A skipped row is visible in the log; a guessed one is not. Upper-casing the symbol while parsing, before duplicates are removed, is not a repair: `abc` and `ABC` are the same stock, and the API upper-cases symbols too.
+3. Never repair or guess a value. A skipped row is visible in the log; a guessed one is not. Trimming and upper-casing the symbol while parsing, before duplicates are removed, is not a repair: ` abc` and `ABC` are the same stock, and the API trims and upper-cases symbols too.
 4. Among valid rows with the same symbol and date: identical rows count as one duplicate. If they differ, keep the first and log a conflict. Keeping the first is a choice, not a correction: rejecting both would lose the day and show "No price data for this date" although the file has usable prices. The conflict is logged so it can be checked. If valid rows give one symbol different names or sectors, all their prices are kept, the first name and sector win, and a conflict is logged.
 5. Upsert instruments and prices in one transaction. A failed import leaves the database as it was. A later import overwrites stored rows for the same symbol and date, because a new file is treated as a correction. Inside the transaction, for instruments and prices alike:
    - **Read** the stored rows for the file's symbols and date range in one query.
@@ -134,7 +134,7 @@ Prices use Indian digit grouping (`en-IN`). Change has 2 decimals and volume rat
 | `POST /watchlist` with `{ "symbol": "ALPHAENG" }` | 201 | 400 bad body, 404 unknown symbol, 409 already there |
 | `DELETE /watchlist/:symbol` | 204 | 404 not on the watchlist |
 | `GET /brief?date=YYYY-MM-DD` | 200. Without a date: the latest date in the data | 400 bad date, 404 no data for that date |
-| `GET /health` | 200 when the database answers | 503 |
+| `GET /health` | 200 when the database answers within 2 seconds | 503 |
 
 Symbols are trimmed and upper-cased. Every error has the same shape, and an unexpected one never shows a stack trace:
 
@@ -164,7 +164,7 @@ ORDER BY w.symbol, p.trade_date DESC
 
 The engine does all the calculations.
 
-Each card in the brief response includes the previous close and its date (`YYYY-MM-DD`). Both are null when there is no previous trading day or no price data for the brief date.
+Each card in the brief response includes the previous close and its date (`YYYY-MM-DD`). Both are null when there is no previous trading day or no price data for the brief date. Every card has the same fields, with null for a fact the stock doesn't have. Prices are whole paise.
 
 ## 7. Web app
 
@@ -202,9 +202,9 @@ If the app and this table disagree, find out why before changing either.
 
 ## 10. Left out on purpose
 
-Login, several users, live market data, caching, and a rate limit on the public demo.
+Login, several users, live market data, caching, hosting, and a rate limit, which a public copy would need.
 
-Known limitation: anyone with the link can change the shared watchlist, through the web page or the API. They can't change prices. The fix is login, with a watchlist per user.
+Known limitation: anyone who can reach the app can change the shared watchlist, through the web page or the API. They can't change prices. The fix is login, with a watchlist per user.
 
 With more time: a table of past import runs, NestJS if the API grew, a stored brief per date, and for very large files a staging table loaded with `COPY`, then compared and upserted in SQL.
 
