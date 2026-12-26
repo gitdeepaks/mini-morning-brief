@@ -89,7 +89,7 @@ If two valid rows for the same stock and day differ, the first is kept and the c
 
 | Decision | Why | Trade-off |
 |---|---|---|
-| Express, not NestJS | Small API, and I know it well | Less built-in structure for a larger team |
+| Express, not NestJS | The assignment accepts it, and it is small and easy to explain and change | Less built-in structure for a larger team |
 | Flags compare whole paise, not percentages | Exactly 5% must count as 5%, and decimals in code can miss it | The rules are written as multiplications, which are harder to read |
 | Rules are plain functions without a database | Easy to test and explain | One more step between the query and the page |
 | The query reads at most 21 rows per stock | It stays fast as history grows | Raw SQL instead of Prisma's own queries |
