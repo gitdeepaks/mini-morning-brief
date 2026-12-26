@@ -1,3 +1,12 @@
+# Everything:             docker compose up               then open http://localhost:3000
+# Only the database, for local development with npm run dev:
+#                         docker compose up -d --wait postgres
+
+x-app: &app
+  build: .
+  # Passes Ctrl+C on to Node, which would otherwise ignore it as the first process.
+  init: true
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -12,6 +21,55 @@ services:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U brief -h 127.0.0.1"]
+      interval: 2s
+      retries: 15
+
+  migrate:
+    <<: *app
+    working_dir: /app/apps/api
+    command: npx prisma migrate deploy
+    environment: &database
+      DATABASE_URL: postgresql://brief:brief@postgres:5432/brief
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Safe on every start: rows that are already stored are left unchanged.
+  import:
+    <<: *app
+    working_dir: /app/apps/api
+    command: node dist/import/main.js /app/data/sample.csv
+    environment: *database
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    <<: *app
+    working_dir: /app/apps/api
+    command: node dist/local.js
+    environment:
+      <<: *database
+      PORT: 4000
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      import: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/health"]
+      interval: 2s
+      retries: 15
+
+  web:
+    <<: *app
+    working_dir: /app/apps/web
+    command: npx next start
+    environment:
+      API_URL: http://api:4000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 2s
       retries: 15
 
