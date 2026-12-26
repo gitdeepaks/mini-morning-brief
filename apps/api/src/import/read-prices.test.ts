@@ -137,6 +137,13 @@ test("a symbol is upper-cased before duplicates are looked for", () => {
   expect(read(GOOD, different)).toMatchObject({ prices: [{ volume: 1_400_000 }], duplicates: 0, conflicts: [{ line: 3, raw: different }] });
 });
 
+test("spaces around a symbol are removed before duplicates are looked for", () => {
+  const spaced = GOOD.replace("CORALBANK", " CORALBANK ");
+
+  expect(read(spaced)).toEqual(read(GOOD));
+  expect(read(spaced, GOOD)).toMatchObject({ prices: [{ symbol: "CORALBANK" }], duplicates: 1, conflicts: [] });
+});
+
 test("a symbol with two names keeps both prices and the first name, and reports each other name once", () => {
   const renamed = GOOD.replace("Ltd", "Limited").replace("12-10", "12-11");
 

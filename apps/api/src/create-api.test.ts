@@ -1,4 +1,5 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { createServer } from "node:net";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { createDatabase } from "./database.js";
 import { startApi } from "./test/start-api.js";
 import { TEST_DATABASE_URL } from "./test/test-database-url.js";
@@ -29,6 +30,20 @@ test("GET /health gives 503 when the database doesn't answer", async () => {
     status: 503,
     body: { error: { code: "DATABASE_UNAVAILABLE", message: "The database can't be reached." } },
   });
+});
+
+test("GET /health gives 503 when the database accepts the connection but never answers", async () => {
+  const silentDatabase = createServer();
+  await new Promise<void>((resolve) => silentDatabase.listen(0, "127.0.0.1", resolve));
+  onTestFinished(() => {
+    silentDatabase.close();
+  });
+  const address = silentDatabase.address();
+  if (address === null || typeof address === "string") throw new Error("Expected a TCP address");
+
+  const answer = await request(`postgresql://brief:brief@127.0.0.1:${String(address.port)}/none`, "/health");
+
+  expect(answer).toMatchObject({ status: 503, body: { error: { code: "DATABASE_UNAVAILABLE" } } });
 });
 
 test.each([
